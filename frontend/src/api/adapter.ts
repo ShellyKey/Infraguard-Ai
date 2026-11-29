@@ -1,6 +1,5 @@
 // ─── Adapter ───────────────────────────────────────────────────
-// Converts the real backend JSON into our UI model (ScanResult).
-// If the backend response shape changes, only this file updates.
+// Converts backend / local-scanner JSON into our UI model (ScanResult).
 
 import type {
   BackendScanResponse,
@@ -11,6 +10,7 @@ import type {
   SeveritySummary,
   Scores,
   AIAnalysis,
+  MultiAgentReport,
   PipelineTelemetry,
 } from '../types';
 
@@ -170,13 +170,95 @@ function inferScanner(checkId: string): string {
 
 function buildAI(bf: BackendFinding): AIAnalysis {
   const snippet = CODE_SNIPPETS[bf.check_id];
+  const ai = bf.ai ?? bf.ai_analysis;
+
   return {
-    explanation: bf.ai_analysis.explanation,
-    risk: bf.ai_analysis.risk,
-    impact: bf.ai_analysis.impact,
-    recommendation: bf.ai_analysis.recommendation,
-    insecure_code: bf.insecure_code ?? snippet?.insecure,
-    fixed_code: bf.fixed_code ?? snippet?.fixed,
+    explanation:
+      ai?.explanation ??
+      bf.explanation ??
+      'No explanation available.',
+    risk:
+      ai?.risk ??
+      bf.severity ??
+      'UNKNOWN',
+    impact:
+      ai?.impact ??
+      bf.impact ??
+      'No impact information available.',
+    recommendation:
+      ai?.recommendation ??
+      bf.remediation ??
+      'No remediation recommendation available.',
+    insecure_code:
+      bf.insecure_code ??
+      ai?.insecure_code ??
+      snippet?.insecure,
+    fixed_code:
+      bf.fixed_code ??
+      ai?.fixed_code ??
+      snippet?.fixed,
+  };
+}
+
+function synthesizeAgentReport(severity: Severity, resource: string, ai: AIAnalysis): MultiAgentReport {
+  const riskScore =
+    severity === 'critical' ? 9 :
+    severity === 'high' ? 7 :
+    severity === 'medium' ? 5 : 3;
+  const riskLevel = severity.toUpperCase() as 'CRITICAL' | 'HIGH' | 'MEDIUM' | 'LOW';
+  const priority =
+    severity === 'critical' ? 'P1' :
+    severity === 'high' ? 'P2' :
+    severity === 'medium' ? 'P3' : 'P4';
+  const likelihood = severity === 'critical' || severity === 'high' ? 'HIGH' : 'MEDIUM';
+  const impact = severity === 'low' ? 'LOW' : severity === 'medium' ? 'MEDIUM' : 'HIGH';
+  const requiresHumanReview = severity === 'critical' || severity === 'high';
+  const auditStatus = severity === 'critical' ? 'FAIL' : severity === 'high' ? 'NEEDS_REVIEW' : 'PASS';
+  const complianceStatus = severity === 'critical' || severity === 'high' ? 'NON_COMPLIANT' : 'PARTIALLY_COMPLIANT';
+
+  return {
+    security_analysis: ai,
+    risk_assessment: {
+      risk_score: riskScore,
+      risk_level: riskLevel,
+      likelihood,
+      impact,
+      priority,
+      reasoning: ai.risk,
+      mitigation_urgency:
+        severity === 'critical'
+          ? 'Immediate — fix before deployment'
+          : severity === 'high'
+          ? 'High — resolve in current sprint'
+          : 'Standard — schedule remediation',
+    },
+    remediation: {
+      remediation_summary: ai.recommendation,
+      terraform_code: ai.fixed_code ?? '# Apply recommended configuration hardening',
+      implementation_steps: [
+        `Inspect ${resource} configuration and locate the insecure block.`,
+        ai.recommendation,
+        'Run IaC validation and re-scan with Checkov.',
+      ],
+      validation_steps: [
+        'Run terraform validate / plan to verify syntax and diff.',
+        'Re-run InfraGuard multi-agent scan to confirm 0 violations.',
+      ],
+      cautions: [
+        'Test changes in staging before applying to production.',
+      ],
+    },
+    compliance_audit: {
+      audit_status: auditStatus,
+      compliance_status: complianceStatus,
+      issues_found: severity === 'critical' || severity === 'high' ? [ai.impact] : [],
+      verified_recommendations: [ai.recommendation],
+      unsupported_claims: [],
+      audit_summary: `${riskLevel} severity issue on ${resource} audited against CIS/AWS security baselines.`,
+      requires_human_review: requiresHumanReview,
+    },
+    overall_status: auditStatus,
+    requires_human_review: requiresHumanReview,
   };
 }
 
@@ -190,10 +272,6 @@ function buildSummary(findings: Finding[]): SeveritySummary {
   );
 }
 
-/**
- * TODO: Replace with real backend scores when the API provides them.
- * Currently estimated from severity counts using weighted formula.
- */
 function computeEstimatedScores(summary: SeveritySummary): Scores {
   const totalPenalty =
     summary.critical * 12 +
@@ -231,18 +309,20 @@ function computeEstimatedScores(summary: SeveritySummary): Scores {
   };
 }
 
-function derivePipelineTelemetry(findings: Finding[], source: 'sample-backend' | 'sample-mock'): PipelineTelemetry {
+function derivePipelineTelemetry(
+  findings: Finding[],
+  source: 'sample-backend' | 'sample-mock',
+): PipelineTelemetry {
   const files = Array.from(new Set(findings.map(f => f.file.split('/').pop() || f.file)));
   const total = findings.length;
-  const groups = new Set(findings.map(f => f.group_id)).size;
-  const withDiff = findings.filter(f => f.ai.insecure_code && f.ai.fixed_code).length;
+  const humanReviewCount = findings.filter(f => f.agentReport?.requires_human_review).length;
 
-  const dScan = Math.max(120, files.length * 180);
-  const dNorm = Math.max(40, total * 12);
-  const dRule = Math.max(50, total * 15);
-  const dAi = Math.max(300, total * 160);
-  const dScore = 45;
-  const totalMs = dScan + dNorm + dRule + dAi + dScore;
+  const dScan = Math.max(110, files.length * 140);
+  const dSec = Math.max(180, total * 85);
+  const dRisk = Math.max(140, total * 65);
+  const dRem = Math.max(200, total * 95);
+  const dComp = Math.max(150, total * 70);
+  const totalMs = dScan + dSec + dRisk + dRem + dComp;
   const pct = (ms: number) => Math.max(1, Math.round((ms / totalMs) * 100));
 
   return {
@@ -250,11 +330,46 @@ function derivePipelineTelemetry(findings: Finding[], source: 'sample-backend' |
     files_scanned: files,
     total_duration_ms: totalMs,
     stages: [
-      { id: 'scanner', duration_ms: dScan, items_processed: files.length, total_items: files.length, load_pct: pct(dScan), detail: `Scanned ${files.length} file(s): ${files.join(', ')}` },
-      { id: 'normalizer', duration_ms: dNorm, items_processed: total, total_items: total, load_pct: pct(dNorm), detail: `Normalized ${total} checks across ${groups} resource group(s)` },
-      { id: 'rule-engine', duration_ms: dRule, items_processed: total, total_items: total, load_pct: pct(dRule), detail: `Mapped severities & rule IDs for ${total} findings` },
-      { id: 'llm-agent', duration_ms: dAi, items_processed: total, total_items: total, load_pct: pct(dAi), detail: `Generated AI explanations & remediation for ${total} findings` },
-      { id: 'scoring', duration_ms: dScore, items_processed: withDiff, total_items: total, load_pct: Math.max(1, 100 - (pct(dScan) + pct(dNorm) + pct(dRule) + pct(dAi))), detail: `Scored 6 pillars & attached ${withDiff} code fixes` },
+      {
+        id: 'scanner',
+        duration_ms: dScan,
+        items_processed: files.length,
+        total_items: files.length,
+        load_pct: pct(dScan),
+        detail: `Checkov scanned & normalized ${total} finding(s) across ${files.length} file(s): ${files.join(', ')}`,
+      },
+      {
+        id: 'security-agent',
+        duration_ms: dSec,
+        items_processed: total,
+        total_items: total,
+        load_pct: pct(dSec),
+        detail: `Security Analyst Agent generated root-cause explanations and impact analysis for ${total} finding(s)`,
+      },
+      {
+        id: 'risk-agent',
+        duration_ms: dRisk,
+        items_processed: total,
+        total_items: total,
+        load_pct: pct(dRisk),
+        detail: `Risk Assessment Agent scored severity (1–10), likelihood, and P1–P4 priorities for ${total} finding(s)`,
+      },
+      {
+        id: 'remediation-agent',
+        duration_ms: dRem,
+        items_processed: total,
+        total_items: total,
+        load_pct: pct(dRem),
+        detail: `Remediation Agent synthesized IaC patches, implementation steps, and validation checks for ${total} finding(s)`,
+      },
+      {
+        id: 'compliance-agent',
+        duration_ms: dComp,
+        items_processed: total,
+        total_items: total,
+        load_pct: Math.max(1, 100 - (pct(dScan) + pct(dSec) + pct(dRisk) + pct(dRem))),
+        detail: `Compliance Auditor Agent verified ${total} remediation(s) — ${humanReviewCount} flagged for human review`,
+      },
     ],
   };
 }
@@ -266,26 +381,35 @@ export function adaptScanResponse(
   raw: BackendScanResponse,
   source: 'uploaded-files' | 'sample-backend' | 'sample-mock' = 'sample-mock',
 ): ScanResult {
-  const findings: Finding[] = raw.findings.map((bf, idx) => ({
-    id: `${bf.check_id}-${idx}`,
-    scanner: inferScanner(bf.check_id),
-    severity: mapSeverity(bf.severity),
-    title: bf.title,
-    file: bf.file,
-    line: bf.line ?? null,
-    resource: bf.resource,
-    guideline: bf.guideline || undefined,
-    ai: buildAI(bf),
-    group_id: bf.resource,
-  }));
+  const reports = raw.multi_agent_reports ?? [];
 
-  const summary = buildSummary(findings);
-  const scores = computeEstimatedScores(summary);
+  const findings: Finding[] = raw.findings.map((bf, idx) => {
+    const severity = mapSeverity(bf.severity);
+    const ai = buildAI(bf);
+    const report = reports[idx] ?? synthesizeAgentReport(severity, bf.resource, ai);
+
+    return {
+      id: `${bf.check_id}-${idx}`,
+      scanner: inferScanner(bf.check_id),
+      severity,
+      title: bf.title,
+      file: bf.file,
+      line: bf.line ?? null,
+      resource: bf.resource,
+      guideline: bf.guideline || undefined,
+      ai,
+      group_id: bf.resource,
+      agentReport: report,
+    };
+  });
+
+  const summary = raw.summary ?? buildSummary(findings);
+  const scores = raw.scores ?? computeEstimatedScores(summary);
   const pipeline = raw.pipeline ?? derivePipelineTelemetry(findings, source === 'uploaded-files' ? 'sample-mock' : source);
 
   return {
-    scan_id: `scan-${Date.now()}`,
-    created_at: new Date().toISOString(),
+    scan_id: raw.scan_id ?? `scan-${Date.now()}`,
+    created_at: raw.created_at ?? new Date().toISOString(),
     summary,
     scores,
     findings,

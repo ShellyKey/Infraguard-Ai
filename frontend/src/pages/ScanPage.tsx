@@ -10,7 +10,7 @@ import { useToast } from '../hooks/useToast';
 const PHASE_STEPS: { phase: string; label: string; icon: typeof Shield }[] = [
   { phase: 'scanning',    label: 'Running Scanners',    icon: Shield },
   { phase: 'normalizing', label: 'Normalizing Results',  icon: Zap },
-  { phase: 'analyzing',   label: 'AI Analysis',          icon: Terminal },
+  { phase: 'analyzing',   label: '4-Agent AI Pipeline',  icon: Terminal },
   { phase: 'complete',    label: 'Complete',             icon: CheckCircle },
 ];
 

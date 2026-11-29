@@ -3,15 +3,16 @@ import { motion } from 'framer-motion';
 import {
   Shield, Layers, Cpu, Sparkles, Gauge,
   ArrowRight, CheckCircle2, Clock, Activity, FileCode2,
+  ShieldAlert, Wrench, ClipboardCheck,
 } from 'lucide-react';
 import { Card } from './Card';
-import type { PipelineStageTelemetry, ScanResult } from '../types';
+import type { PipelineStageId, ScanResult } from '../types';
 
 interface AgentFlowProps {
   result: ScanResult;
 }
 
-const STAGE_META: Record<PipelineStageTelemetry['id'], {
+const STAGE_META: Record<PipelineStageId, {
   name: string;
   role: string;
   module: string;
@@ -19,12 +20,41 @@ const STAGE_META: Record<PipelineStageTelemetry['id'], {
   color: string;
 }> = {
   scanner: {
-    name: 'IaC Scanner',
-    role: 'File Parse & Scan',
+    name: 'Checkov & Normalizer',
+    role: 'Scan & Normalize IaC',
     module: 'backend/scanners/checkov_scanner.py',
     icon: Shield,
     color: '#60A5FA',
   },
+  'security-agent': {
+    name: 'Security Analyst',
+    role: 'Root Cause & Impact',
+    module: 'ai/agents/security_agent.py',
+    icon: Sparkles,
+    color: '#A78BFA',
+  },
+  'risk-agent': {
+    name: 'Risk Assessment',
+    role: 'Score (1–10) & Priority',
+    module: 'ai/agents/risk_agent.py',
+    icon: ShieldAlert,
+    color: '#FB923C',
+  },
+  'remediation-agent': {
+    name: 'Remediation Agent',
+    role: 'IaC Fix & Validation',
+    module: 'ai/agents/remediation_agent.py',
+    icon: Wrench,
+    color: '#06B6D4',
+  },
+  'compliance-agent': {
+    name: 'Compliance Auditor',
+    role: 'Audit & Human Review',
+    module: 'ai/agents/compliance_agent.py',
+    icon: ClipboardCheck,
+    color: '#34D399',
+  },
+  // Legacy aliases for backwards compatibility with older cached scans
   normalizer: {
     name: 'Normalizer Agent',
     role: 'Schema & Grouping',
@@ -61,26 +91,28 @@ function formatDuration(ms: number): string {
 }
 
 export function AgentFlow({ result }: AgentFlowProps) {
-  const [activeId, setActiveId] = useState<string>('llm-agent');
+  const [activeId, setActiveId] = useState<string>('security-agent');
 
   const pipeline = result.pipeline;
   const stages = useMemo(() => {
     if (pipeline?.stages?.length) {
       return pipeline.stages.map(s => ({
         ...s,
-        ...STAGE_META[s.id],
+        ...(STAGE_META[s.id] ?? STAGE_META.scanner),
       }));
     }
     const total = result.findings.length;
     const files = Array.from(new Set(result.findings.map(f => f.file.split('/').pop() || f.file)));
     return [
-      { id: 'scanner' as const, ...STAGE_META.scanner, duration_ms: 150, items_processed: files.length, total_items: files.length, load_pct: 20, detail: `Scanned ${files.length} file(s)` },
-      { id: 'normalizer' as const, ...STAGE_META.normalizer, duration_ms: 60, items_processed: total, total_items: total, load_pct: 12, detail: `Normalized ${total} findings` },
-      { id: 'rule-engine' as const, ...STAGE_META['rule-engine'], duration_ms: 90, items_processed: total, total_items: total, load_pct: 18, detail: `Evaluated ${total} findings` },
-      { id: 'llm-agent' as const, ...STAGE_META['llm-agent'], duration_ms: 280, items_processed: total, total_items: total, load_pct: 40, detail: `Generated analysis for ${total} findings` },
-      { id: 'scoring' as const, ...STAGE_META.scoring, duration_ms: 50, items_processed: 6, total_items: 6, load_pct: 10, detail: `Readiness ${result.scores.deployment_readiness}/100` },
+      { id: 'scanner' as const, ...STAGE_META.scanner, duration_ms: 150, items_processed: files.length, total_items: files.length, load_pct: 15, detail: `Scanned ${files.length} file(s)` },
+      { id: 'security-agent' as const, ...STAGE_META['security-agent'], duration_ms: 240, items_processed: total, total_items: total, load_pct: 24, detail: `Analyzed ${total} findings` },
+      { id: 'risk-agent' as const, ...STAGE_META['risk-agent'], duration_ms: 190, items_processed: total, total_items: total, load_pct: 19, detail: `Scored risk for ${total} findings` },
+      { id: 'remediation-agent' as const, ...STAGE_META['remediation-agent'], duration_ms: 250, items_processed: total, total_items: total, load_pct: 25, detail: `Generated fixes for ${total} findings` },
+      { id: 'compliance-agent' as const, ...STAGE_META['compliance-agent'], duration_ms: 170, items_processed: total, total_items: total, load_pct: 17, detail: `Audited ${total} findings` },
     ];
   }, [pipeline, result]);
+
+  const humanReviewCount = result.findings.filter(f => f.agentReport?.requires_human_review).length;
 
   const totalDurationMs = pipeline?.total_duration_ms ?? stages.reduce((a, s) => a + s.duration_ms, 0);
   const filesScanned = pipeline?.files_scanned ?? Array.from(new Set(result.findings.map(f => f.file.split('/').pop() || f.file)));
@@ -106,13 +138,23 @@ export function AgentFlow({ result }: AgentFlowProps) {
             </p>
           </div>
         </div>
-        <span
-          className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold"
-          style={{ background: 'rgba(74,222,128,0.12)', color: '#4ade80', border: '1px solid rgba(74,222,128,0.25)' }}
-        >
-          <CheckCircle2 className="w-3.5 h-3.5" />
-          {stages.length} Agents Completed · {formatDuration(totalDurationMs)} total
-        </span>
+        <div className="flex flex-wrap items-center gap-2">
+          {humanReviewCount > 0 && (
+            <span
+              className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold"
+              style={{ background: 'rgba(251,146,60,0.12)', color: '#FB923C', border: '1px solid rgba(251,146,60,0.28)' }}
+            >
+              {humanReviewCount} Require Human Review
+            </span>
+          )}
+          <span
+            className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold"
+            style={{ background: 'rgba(74,222,128,0.12)', color: '#4ade80', border: '1px solid rgba(74,222,128,0.25)' }}
+          >
+            <CheckCircle2 className="w-3.5 h-3.5" />
+            {stages.length} Agents Completed · {formatDuration(totalDurationMs)} total
+          </span>
+        </div>
       </div>
 
       {/* Connected Pipeline Nodes */}
