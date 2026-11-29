@@ -1,6 +1,10 @@
 import os
 import json
 
+import time
+from xmlrpc import client
+from groq import RateLimitError
+
 from groq import Groq
 
 from ai.schemas import AIAnalysis
@@ -44,20 +48,39 @@ Do not include markdown.
 Do not include ```json.
 """
 
-    response = client.chat.completions.create(
-        model="openai/gpt-oss-120b",
-        messages=[
-            {
-                "role": "system",
-                "content": "You are a professional cloud security analyst."
-            },
-            {
-                "role": "user",
-                "content": prompt
-            }
-        ],
-        temperature=0.2,
-    )
+    messages = [
+    {
+        "role": "system",
+        "content": "You are a professional cloud security analyst. Return valid JSON only."
+    },
+    {
+        "role": "user",
+        "content": prompt
+    }
+    ]
+
+    response = None
+
+    for attempt in range(4):
+        try:
+            response = client.chat.completions.create(
+                model="openai/gpt-oss-120b",
+                messages=messages,
+                temperature=0.2,
+                response_format={"type": "json_object"},
+            )
+            break
+
+        except RateLimitError:
+            if attempt == 3:
+                raise
+
+            wait_time = 5 * (2 ** attempt)
+            print(
+                f"[Security Analyst] Rate limit reached. "
+                f"Retrying in {wait_time}s ({attempt + 1}/4)..."
+            )
+            time.sleep(wait_time)
 
     content = response.choices[0].message.content
 
