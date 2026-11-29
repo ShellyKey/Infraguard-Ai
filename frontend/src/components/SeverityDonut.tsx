@@ -2,10 +2,10 @@ import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip } from 'recharts';
 import type { SeveritySummary } from '../types';
 
 const COLORS: Record<string, string> = {
-  critical: '#ef4444',
-  high: '#f97316',
-  medium: '#f59e0b',
-  low: '#3b82f6',
+  critical: '#F87171',
+  high:     '#FB923C',
+  medium:   '#FBBF24',
+  low:      '#60A5FA',
 };
 
 interface SeverityDonutProps {
@@ -15,11 +15,11 @@ interface SeverityDonutProps {
 
 export function SeverityDonut({ summary, size = 220 }: SeverityDonutProps) {
   const data = [
-    { name: 'Critical', value: summary.critical, color: COLORS.critical },
-    { name: 'High', value: summary.high, color: COLORS.high },
-    { name: 'Medium', value: summary.medium, color: COLORS.medium },
-    { name: 'Low', value: summary.low, color: COLORS.low },
-  ].filter((d) => d.value > 0);
+    { name: 'Critical', value: summary.critical, color: COLORS['critical'] },
+    { name: 'High',     value: summary.high,     color: COLORS['high'] },
+    { name: 'Medium',   value: summary.medium,   color: COLORS['medium'] },
+    { name: 'Low',      value: summary.low,      color: COLORS['low'] },
+  ].filter(d => d.value > 0);
 
   const total = summary.critical + summary.high + summary.medium + summary.low;
 
@@ -30,41 +30,51 @@ export function SeverityDonut({ summary, size = 220 }: SeverityDonutProps) {
           <PieChart>
             <Pie
               data={data}
-              cx="50%"
-              cy="50%"
-              innerRadius={size * 0.32}
-              outerRadius={size * 0.44}
+              cx="50%" cy="50%"
+              innerRadius={size * 0.33}
+              outerRadius={size * 0.46}
               paddingAngle={3}
               dataKey="value"
               strokeWidth={0}
               animationBegin={0}
-              animationDuration={800}
+              animationDuration={900}
             >
               {data.map((entry, index) => (
-                <Cell key={`cell-${index}`} fill={entry.color} />
+                <Cell
+                  key={`cell-${index}`}
+                  fill={entry.color}
+                  style={{ filter: `drop-shadow(0 0 6px ${entry.color}60)` }}
+                />
               ))}
             </Pie>
             <Tooltip
               contentStyle={{
+                background: '#1E2035',
+                border: '1px solid rgba(255,255,255,0.1)',
                 borderRadius: '12px',
-                border: '1px solid #e2e8f0',
-                boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)',
-                fontSize: '13px',
+                boxShadow: '0 8px 32px rgba(0,0,0,0.5)',
+                fontSize: '12px',
+                color: '#F1F5F9',
               }}
+              itemStyle={{ color: '#F1F5F9' }}
+              labelStyle={{ color: '#94A3B8' }}
             />
           </PieChart>
         </ResponsiveContainer>
         {/* Center total */}
         <div className="absolute inset-0 flex flex-col items-center justify-center">
-          <span className="text-3xl font-bold text-gray-900">{total}</span>
-          <span className="text-xs text-gray-500">Total Issues</span>
+          <span className="text-3xl font-bold" style={{ color: 'var(--text-primary)' }}>{total}</span>
+          <span className="text-xs mt-0.5" style={{ color: 'var(--text-muted)' }}>Total Issues</span>
         </div>
       </div>
       {/* Legend */}
       <div className="flex flex-wrap gap-3 mt-3 justify-center">
-        {data.map((d) => (
-          <div key={d.name} className="flex items-center gap-1.5 text-xs text-gray-600">
-            <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: d.color }} />
+        {data.map(d => (
+          <div key={d.name} className="flex items-center gap-1.5 text-xs" style={{ color: 'var(--text-secondary)' }}>
+            <span
+              className="w-2 h-2 rounded-full"
+              style={{ background: d.color, boxShadow: `0 0 6px ${d.color}80` }}
+            />
             {d.name} ({d.value})
           </div>
         ))}

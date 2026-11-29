@@ -1,52 +1,61 @@
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { Card } from '../components/Card';
 import { FindingsTable } from '../components/FindingsTable';
 import { FindingDrawer } from '../components/FindingDrawer';
 import { EmptyState } from '../components/EmptyError';
-import type { ScanResult, Finding } from '../types';
+import { useScanResult } from '../hooks/useScanResult';
+import type { Finding } from '../types';
+
+const SEV_CONFIG = [
+  { key: 'critical' as const, label: 'Critical', color: '#F87171', glow: 'rgba(248,113,113,0.15)', border: 'rgba(248,113,113,0.25)' },
+  { key: 'high'     as const, label: 'High',     color: '#FB923C', glow: 'rgba(251,146,60,0.15)',  border: 'rgba(251,146,60,0.25)' },
+  { key: 'medium'   as const, label: 'Medium',   color: '#FBBF24', glow: 'rgba(251,191,36,0.15)',  border: 'rgba(251,191,36,0.25)' },
+  { key: 'low'      as const, label: 'Low',      color: '#60A5FA', glow: 'rgba(96,165,250,0.15)',   border: 'rgba(96,165,250,0.25)' },
+];
 
 export function FindingsPage() {
   const [selectedFinding, setSelectedFinding] = useState<Finding | null>(null);
-
-  const result: ScanResult | null = useMemo(() => {
-    const raw = sessionStorage.getItem('infraguard_scan_result');
-    if (!raw) return null;
-    try {
-      return JSON.parse(raw) as ScanResult;
-    } catch {
-      return null;
-    }
-  }, []);
+  const result = useScanResult();
 
   if (!result) {
     return <EmptyState message="No scan results yet. Run a scan to see findings." />;
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5 page-enter">
       {/* Header */}
       <div>
-        <h1 className="text-2xl font-bold text-gray-900">Findings</h1>
-        <p className="text-sm text-gray-500 mt-0.5">
-          {result.findings.length} issues found across {new Set(result.findings.map((f) => f.file)).size} files
+        <h1 className="text-2xl font-bold" style={{ color: 'var(--text-primary)' }}>
+          Security <span className="gradient-text">Findings</span>
+        </h1>
+        <p className="text-sm mt-0.5" style={{ color: 'var(--text-muted)' }}>
+          {result.findings.length} issues found across {new Set(result.findings.map(f => f.file)).size} files
         </p>
       </div>
 
       {/* Severity summary cards */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        {([
-          { key: 'critical' as const, label: 'Critical', color: 'bg-red-500', bg: 'bg-red-50', text: 'text-red-700' },
-          { key: 'high' as const, label: 'High', color: 'bg-orange-500', bg: 'bg-orange-50', text: 'text-orange-700' },
-          { key: 'medium' as const, label: 'Medium', color: 'bg-amber-500', bg: 'bg-amber-50', text: 'text-amber-700' },
-          { key: 'low' as const, label: 'Low', color: 'bg-blue-500', bg: 'bg-blue-50', text: 'text-blue-700' },
-        ]).map(({ key, label, color, text }) => (
-          <Card key={key} className="p-4 flex items-center gap-3">
-            <div className={`w-3 h-3 rounded-full ${color}`} />
-            <div>
-              <p className="text-xs font-medium text-gray-500">{label}</p>
-              <p className={`text-xl font-bold ${text}`}>{result.summary[key]}</p>
+        {SEV_CONFIG.map(({ key, label, color, glow, border }, i) => (
+          <div
+            key={key}
+            className="p-4 rounded-2xl flex items-center gap-3 card-in"
+            style={{
+              background: glow,
+              border: `1px solid ${border}`,
+              animationDelay: `${i * 60}ms`,
+            }}
+          >
+            <div
+              className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0 text-lg font-bold"
+              style={{ background: `${color}20`, color }}
+            >
+              {result.summary[key]}
             </div>
-          </Card>
+            <div>
+              <p className="text-xs font-medium" style={{ color: 'rgba(255,255,255,0.5)' }}>{label}</p>
+              <p className="text-xl font-bold leading-tight" style={{ color }}>{result.summary[key]}</p>
+            </div>
+          </div>
         ))}
       </div>
 
@@ -54,11 +63,11 @@ export function FindingsPage() {
       <Card className="p-5">
         <FindingsTable
           findings={result.findings}
-          onRowClick={(f) => setSelectedFinding(f)}
+          onRowClick={f => setSelectedFinding(f)}
         />
       </Card>
 
-      {/* Finding Detail Drawer */}
+      {/* Detail Drawer */}
       <FindingDrawer
         finding={selectedFinding}
         allFindings={result.findings}

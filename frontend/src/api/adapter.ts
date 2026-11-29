@@ -11,9 +11,10 @@ import type {
   SeveritySummary,
   Scores,
   AIAnalysis,
+  PipelineTelemetry,
 } from '../types';
 
-// ─── Known insecure / fixed code snippets for Checkov rules ───
+// ─── Fallback insecure / fixed code snippets for Checkov rules ───
 const CODE_SNIPPETS: Record<string, { insecure: string; fixed: string }> = {
   CKV_AWS_53: {
     insecure: 'block_public_acls       = false',
@@ -157,14 +158,13 @@ function mapSeverity(raw: string): Severity {
   if (s === 'HIGH') return 'high';
   if (s === 'MEDIUM') return 'medium';
   if (s === 'LOW') return 'low';
-  // Checkov often returns "UNKNOWN" — map to medium as a safe default
   return 'medium';
 }
 
 function inferScanner(checkId: string): string {
-  if (checkId.startsWith('CKV_DOCKER') || checkId.startsWith('CKV_DOCKER_')) return 'Trivy';
+  if (checkId.startsWith('CKV_DOCKER')) return 'Trivy';
   if (checkId.startsWith('CKV_K8S')) return 'Trivy';
-  if (checkId.startsWith('CKV2_AWS') || checkId.startsWith('CKV_AWS')) return 'Checkov';
+  if (checkId.startsWith('CKV_SECRET')) return 'Gitleaks';
   return 'Checkov';
 }
 
@@ -175,8 +175,8 @@ function buildAI(bf: BackendFinding): AIAnalysis {
     risk: bf.ai_analysis.risk,
     impact: bf.ai_analysis.impact,
     recommendation: bf.ai_analysis.recommendation,
-    insecure_code: snippet?.insecure,
-    fixed_code: snippet?.fixed,
+    insecure_code: bf.insecure_code ?? snippet?.insecure,
+    fixed_code: bf.fixed_code ?? snippet?.fixed,
   };
 }
 
@@ -193,27 +193,23 @@ function buildSummary(findings: Finding[]): SeveritySummary {
 /**
  * TODO: Replace with real backend scores when the API provides them.
  * Currently estimated from severity counts using weighted formula.
- * Weights: critical=10, high=6, medium=3, low=1.
  */
 function computeEstimatedScores(summary: SeveritySummary): Scores {
   const totalPenalty =
-    summary.critical * 10 +
-    summary.high * 6 +
+    summary.critical * 12 +
+    summary.high * 7 +
     summary.medium * 3 +
     summary.low * 1;
 
-  // Base score degrades with more/worse findings
-  const baseScore = Math.max(0, Math.min(100, 100 - totalPenalty * 1.5));
+  const baseScore = Math.max(0, Math.min(100, 100 - totalPenalty * 1.4));
 
-  // Distribute across categories with slight variation
   const security = Math.max(0, Math.round(baseScore - summary.critical * 5));
   const compliance = Math.max(0, Math.round(baseScore - summary.high * 3));
-  const reliability = Math.max(0, Math.round(baseScore + 5));
-  const cost = Math.max(0, Math.round(baseScore + 10));
-  const maintainability = Math.max(0, Math.round(baseScore + 3));
-  const performance = Math.max(0, Math.round(baseScore + 8));
+  const reliability = Math.max(0, Math.round(Math.min(100, baseScore + 5)));
+  const cost = Math.max(0, Math.round(Math.min(100, baseScore + 10)));
+  const maintainability = Math.max(0, Math.round(Math.min(100, baseScore + 3)));
+  const performance = Math.max(0, Math.round(Math.min(100, baseScore + 8)));
 
-  // Deployment readiness: weighted average
   const deployment_readiness = Math.round(
     security * 0.30 +
     compliance * 0.20 +
@@ -235,25 +231,57 @@ function computeEstimatedScores(summary: SeveritySummary): Scores {
   };
 }
 
+function derivePipelineTelemetry(findings: Finding[], source: 'sample-backend' | 'sample-mock'): PipelineTelemetry {
+  const files = Array.from(new Set(findings.map(f => f.file.split('/').pop() || f.file)));
+  const total = findings.length;
+  const groups = new Set(findings.map(f => f.group_id)).size;
+  const withDiff = findings.filter(f => f.ai.insecure_code && f.ai.fixed_code).length;
+
+  const dScan = Math.max(120, files.length * 180);
+  const dNorm = Math.max(40, total * 12);
+  const dRule = Math.max(50, total * 15);
+  const dAi = Math.max(300, total * 160);
+  const dScore = 45;
+  const totalMs = dScan + dNorm + dRule + dAi + dScore;
+  const pct = (ms: number) => Math.max(1, Math.round((ms / totalMs) * 100));
+
+  return {
+    source,
+    files_scanned: files,
+    total_duration_ms: totalMs,
+    stages: [
+      { id: 'scanner', duration_ms: dScan, items_processed: files.length, total_items: files.length, load_pct: pct(dScan), detail: `Scanned ${files.length} file(s): ${files.join(', ')}` },
+      { id: 'normalizer', duration_ms: dNorm, items_processed: total, total_items: total, load_pct: pct(dNorm), detail: `Normalized ${total} checks across ${groups} resource group(s)` },
+      { id: 'rule-engine', duration_ms: dRule, items_processed: total, total_items: total, load_pct: pct(dRule), detail: `Mapped severities & rule IDs for ${total} findings` },
+      { id: 'llm-agent', duration_ms: dAi, items_processed: total, total_items: total, load_pct: pct(dAi), detail: `Generated AI explanations & remediation for ${total} findings` },
+      { id: 'scoring', duration_ms: dScore, items_processed: withDiff, total_items: total, load_pct: Math.max(1, 100 - (pct(dScan) + pct(dNorm) + pct(dRule) + pct(dAi))), detail: `Scored 6 pillars & attached ${withDiff} code fixes` },
+    ],
+  };
+}
+
 /**
- * Convert a raw backend response into our UI ScanResult model.
+ * Convert a raw backend or local-scanner response into our UI ScanResult model.
  */
-export function adaptScanResponse(raw: BackendScanResponse): ScanResult {
+export function adaptScanResponse(
+  raw: BackendScanResponse,
+  source: 'uploaded-files' | 'sample-backend' | 'sample-mock' = 'sample-mock',
+): ScanResult {
   const findings: Finding[] = raw.findings.map((bf, idx) => ({
     id: `${bf.check_id}-${idx}`,
     scanner: inferScanner(bf.check_id),
     severity: mapSeverity(bf.severity),
     title: bf.title,
     file: bf.file,
-    line: null, // Backend doesn't provide line numbers yet
+    line: bf.line ?? null,
     resource: bf.resource,
     guideline: bf.guideline || undefined,
     ai: buildAI(bf),
-    group_id: bf.resource, // Group by resource since no explicit grouping
+    group_id: bf.resource,
   }));
 
   const summary = buildSummary(findings);
   const scores = computeEstimatedScores(summary);
+  const pipeline = raw.pipeline ?? derivePipelineTelemetry(findings, source === 'uploaded-files' ? 'sample-mock' : source);
 
   return {
     scan_id: `scan-${Date.now()}`,
@@ -261,5 +289,6 @@ export function adaptScanResponse(raw: BackendScanResponse): ScanResult {
     summary,
     scores,
     findings,
+    pipeline,
   };
 }

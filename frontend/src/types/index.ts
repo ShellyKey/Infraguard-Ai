@@ -45,12 +45,29 @@ export interface Finding {
   group_id: string;
 }
 
+export interface PipelineStageTelemetry {
+  id: 'scanner' | 'normalizer' | 'rule-engine' | 'llm-agent' | 'scoring';
+  duration_ms: number;
+  items_processed: number;
+  total_items: number;
+  load_pct: number;
+  detail: string;
+}
+
+export interface PipelineTelemetry {
+  source: 'uploaded-files' | 'sample-backend' | 'sample-mock';
+  files_scanned: string[];
+  total_duration_ms: number;
+  stages: PipelineStageTelemetry[];
+}
+
 export interface ScanResult {
   scan_id: string;
   created_at: string;
   summary: SeveritySummary;
   scores: Scores;
   findings: Finding[];
+  pipeline?: PipelineTelemetry;
 }
 
 // ─── Backend response shape (raw) ──────────────────────────────
@@ -62,7 +79,10 @@ export interface BackendFinding {
   severity: string;
   status: string;
   file: string;
+  line?: number | null;
   guideline: string;
+  insecure_code?: string;
+  fixed_code?: string;
   ai_analysis: {
     explanation: string;
     risk: string;
@@ -76,6 +96,7 @@ export interface BackendScanResponse {
   message: string;
   total_findings: number;
   findings: BackendFinding[];
+  pipeline?: PipelineTelemetry;
 }
 
 // ─── Scan Progress ─────────────────────────────────────────────

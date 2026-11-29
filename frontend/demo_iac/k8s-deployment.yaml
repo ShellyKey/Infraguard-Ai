@@ -1,0 +1,23 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: infraguard-api
+  labels:
+    app: infraguard-api
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: infraguard-api
+  template:
+    metadata:
+      labels:
+        app: infraguard-api
+    spec:
+      containers:
+        - name: api-server
+          image: infraguard/api:1.0.0
+          ports:
+            - containerPort: 8080
+          securityContext:
+            privileged: true
