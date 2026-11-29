@@ -13,79 +13,55 @@ interface FindingsTableProps {
 type SortField = 'severity' | 'scanner' | 'title' | 'file';
 type SortDir = 'asc' | 'desc';
 
-const SEVERITY_ORDER: Record<Severity, number> = {
-  critical: 0,
-  high: 1,
-  medium: 2,
-  low: 3,
-};
+const SEVERITY_ORDER: Record<Severity, number> = { critical: 0, high: 1, medium: 2, low: 3 };
+
+const inputStyle = {
+  background: 'var(--bg-input)',
+  border: '1px solid var(--border)',
+  color: 'var(--text-primary)',
+  borderRadius: 10,
+  fontSize: 13,
+  outline: 'none',
+  transition: 'border-color 0.15s',
+} as const;
 
 export function FindingsTable({ findings, onRowClick }: FindingsTableProps) {
-  const [search, setSearch] = useState('');
+  const [search, setSearch]           = useState('');
   const [severityFilter, setSeverityFilter] = useState<Severity | 'all'>('all');
-  const [scannerFilter, setScannerFilter] = useState<string>('all');
-  const [sortField, setSortField] = useState<SortField>('severity');
-  const [sortDir, setSortDir] = useState<SortDir>('asc');
-  const [page, setPage] = useState(0);
+  const [scannerFilter, setScannerFilter]   = useState<string>('all');
+  const [sortField, setSortField]     = useState<SortField>('severity');
+  const [sortDir, setSortDir]         = useState<SortDir>('asc');
+  const [page, setPage]               = useState(0);
 
-  const scanners = useMemo(
-    () => ['all', ...new Set(findings.map((f) => f.scanner))],
-    [findings],
-  );
+  const scanners = useMemo(() => ['all', ...new Set(findings.map(f => f.scanner))], [findings]);
 
-  const toggleSort = useCallback(
-    (field: SortField) => {
-      if (sortField === field) {
-        setSortDir((d) => (d === 'asc' ? 'desc' : 'asc'));
-      } else {
-        setSortField(field);
-        setSortDir('asc');
-      }
-      setPage(0);
-    },
-    [sortField],
-  );
+  const toggleSort = useCallback((field: SortField) => {
+    if (sortField === field) setSortDir(d => d === 'asc' ? 'desc' : 'asc');
+    else { setSortField(field); setSortDir('asc'); }
+    setPage(0);
+  }, [sortField]);
 
   const filtered = useMemo(() => {
     let data = [...findings];
-
-    // Search
     if (search) {
       const q = search.toLowerCase();
-      data = data.filter(
-        (f) =>
-          f.title.toLowerCase().includes(q) ||
-          f.file.toLowerCase().includes(q) ||
-          f.resource.toLowerCase().includes(q) ||
-          f.scanner.toLowerCase().includes(q),
+      data = data.filter(f =>
+        f.title.toLowerCase().includes(q) ||
+        f.file.toLowerCase().includes(q) ||
+        f.resource.toLowerCase().includes(q) ||
+        f.scanner.toLowerCase().includes(q)
       );
     }
-
-    // Severity filter
-    if (severityFilter !== 'all') {
-      data = data.filter((f) => f.severity === severityFilter);
-    }
-
-    // Scanner filter
-    if (scannerFilter !== 'all') {
-      data = data.filter((f) => f.scanner === scannerFilter);
-    }
-
-    // Sort
+    if (severityFilter !== 'all') data = data.filter(f => f.severity === severityFilter);
+    if (scannerFilter !== 'all')  data = data.filter(f => f.scanner === scannerFilter);
     data.sort((a, b) => {
       let cmp = 0;
-      if (sortField === 'severity') {
-        cmp = SEVERITY_ORDER[a.severity] - SEVERITY_ORDER[b.severity];
-      } else if (sortField === 'scanner') {
-        cmp = a.scanner.localeCompare(b.scanner);
-      } else if (sortField === 'title') {
-        cmp = a.title.localeCompare(b.title);
-      } else if (sortField === 'file') {
-        cmp = a.file.localeCompare(b.file);
-      }
+      if (sortField === 'severity') cmp = SEVERITY_ORDER[a.severity] - SEVERITY_ORDER[b.severity];
+      else if (sortField === 'scanner') cmp = a.scanner.localeCompare(b.scanner);
+      else if (sortField === 'title')   cmp = a.title.localeCompare(b.title);
+      else if (sortField === 'file')    cmp = a.file.localeCompare(b.file);
       return sortDir === 'asc' ? cmp : -cmp;
     });
-
     return data;
   }, [findings, search, severityFilter, scannerFilter, sortField, sortDir]);
 
@@ -93,44 +69,34 @@ export function FindingsTable({ findings, onRowClick }: FindingsTableProps) {
   const paged = filtered.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE);
 
   const SortIcon = ({ field }: { field: SortField }) => {
-    if (sortField !== field) return <ChevronDown className="w-3.5 h-3.5 text-gray-300" />;
-    return sortDir === 'asc' ? (
-      <ChevronUp className="w-3.5 h-3.5 text-indigo-500" />
-    ) : (
-      <ChevronDown className="w-3.5 h-3.5 text-indigo-500" />
-    );
+    if (sortField !== field) return <ChevronDown className="w-3.5 h-3.5" style={{ color: 'var(--text-muted)' }} />;
+    return sortDir === 'asc'
+      ? <ChevronUp   className="w-3.5 h-3.5" style={{ color: '#A78BFA' }} />
+      : <ChevronDown className="w-3.5 h-3.5" style={{ color: '#A78BFA' }} />;
   };
 
   return (
     <div className="space-y-4">
       {/* Controls */}
       <div className="flex flex-col sm:flex-row gap-3">
-        {/* Search */}
         <div className="relative flex-1">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4" style={{ color: 'var(--text-muted)' }} />
           <input
             type="text"
             placeholder="Search findings…"
             value={search}
-            onChange={(e) => {
-              setSearch(e.target.value);
-              setPage(0);
-            }}
-            className="w-full pl-9 pr-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm
-                       focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-400
-                       transition-colors placeholder:text-gray-400"
+            onChange={e => { setSearch(e.target.value); setPage(0); }}
+            style={{ ...inputStyle, paddingLeft: 36, paddingRight: 14, paddingTop: 9, paddingBottom: 9, width: '100%' }}
+            onFocus={e => (e.currentTarget.style.borderColor = 'rgba(124,58,237,0.5)')}
+            onBlur={e => (e.currentTarget.style.borderColor = 'var(--border)')}
           />
         </div>
-        {/* Severity filter */}
         <select
           value={severityFilter}
-          onChange={(e) => {
-            setSeverityFilter(e.target.value as Severity | 'all');
-            setPage(0);
-          }}
-          className="px-3 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm
-                     focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-400
-                     transition-colors cursor-pointer"
+          onChange={e => { setSeverityFilter(e.target.value as Severity | 'all'); setPage(0); }}
+          style={{ ...inputStyle, padding: '9px 12px', cursor: 'pointer' }}
+          onFocus={e => (e.currentTarget.style.borderColor = 'rgba(124,58,237,0.5)')}
+          onBlur={e => (e.currentTarget.style.borderColor = 'var(--border)')}
         >
           <option value="all">All Severities</option>
           <option value="critical">Critical</option>
@@ -138,30 +104,27 @@ export function FindingsTable({ findings, onRowClick }: FindingsTableProps) {
           <option value="medium">Medium</option>
           <option value="low">Low</option>
         </select>
-        {/* Scanner filter */}
         <select
           value={scannerFilter}
-          onChange={(e) => {
-            setScannerFilter(e.target.value);
-            setPage(0);
-          }}
-          className="px-3 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm
-                     focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-400
-                     transition-colors cursor-pointer"
+          onChange={e => { setScannerFilter(e.target.value); setPage(0); }}
+          style={{ ...inputStyle, padding: '9px 12px', cursor: 'pointer' }}
+          onFocus={e => (e.currentTarget.style.borderColor = 'rgba(124,58,237,0.5)')}
+          onBlur={e => (e.currentTarget.style.borderColor = 'var(--border)')}
         >
-          {scanners.map((s) => (
-            <option key={s} value={s}>
-              {s === 'all' ? 'All Scanners' : s}
-            </option>
+          {scanners.map(s => (
+            <option key={s} value={s}>{s === 'all' ? 'All Scanners' : s}</option>
           ))}
         </select>
       </div>
 
       {/* Table */}
-      <div className="overflow-x-auto rounded-2xl border border-gray-100">
+      <div
+        className="overflow-x-auto rounded-2xl"
+        style={{ border: '1px solid var(--border)' }}
+      >
         <table className="w-full text-sm">
           <thead>
-            <tr className="bg-gray-50/80">
+            <tr style={{ background: 'var(--bg-elevated)' }}>
               {([
                 ['severity', 'Severity'],
                 ['scanner', 'Scanner'],
@@ -171,46 +134,57 @@ export function FindingsTable({ findings, onRowClick }: FindingsTableProps) {
                 <th
                   key={field}
                   onClick={() => toggleSort(field)}
-                  className="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider
-                             cursor-pointer hover:text-gray-700 transition-colors select-none"
+                  className="px-5 py-3.5 text-left text-xs font-semibold uppercase tracking-wider cursor-pointer select-none transition-colors"
+                  style={{ color: 'var(--text-muted)', borderBottom: '1px solid var(--border)' }}
+                  onMouseEnter={e => (e.currentTarget.style.color = 'var(--text-secondary)')}
+                  onMouseLeave={e => (e.currentTarget.style.color = 'var(--text-muted)')}
                 >
                   <span className="inline-flex items-center gap-1">
-                    {label}
-                    <SortIcon field={field} />
+                    {label} <SortIcon field={field} />
                   </span>
                 </th>
               ))}
-              <th className="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">
+              <th
+                className="px-5 py-3.5 text-left text-xs font-semibold uppercase tracking-wider"
+                style={{ color: 'var(--text-muted)', borderBottom: '1px solid var(--border)' }}
+              >
                 Resource
               </th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-gray-50">
+          <tbody>
             {paged.length === 0 ? (
               <tr>
-                <td colSpan={5} className="px-4 py-12 text-center text-gray-400">
+                <td colSpan={5} className="px-5 py-14 text-center text-sm" style={{ color: 'var(--text-muted)' }}>
                   No findings match your filters.
                 </td>
               </tr>
             ) : (
-              paged.map((f) => (
+              paged.map(f => (
                 <tr
                   key={f.id}
                   onClick={() => onRowClick(f)}
-                  className="hover:bg-indigo-50/40 cursor-pointer transition-colors"
+                  className="cursor-pointer transition-all"
+                  style={{ borderTop: '1px solid var(--border)' }}
+                  onMouseEnter={e => (e.currentTarget.style.background = 'rgba(124,58,237,0.06)')}
+                  onMouseLeave={e => (e.currentTarget.style.background = 'transparent')}
                 >
-                  <td className="px-4 py-3">
-                    <Badge severity={f.severity} />
+                  <td className="px-5 py-3.5"><Badge severity={f.severity} /></td>
+                  <td className="px-5 py-3.5">
+                    <span
+                      className="text-xs font-semibold px-2 py-0.5 rounded-lg"
+                      style={{ background: 'rgba(255,255,255,0.05)', color: 'var(--text-secondary)' }}
+                    >
+                      {f.scanner}
+                    </span>
                   </td>
-                  <td className="px-4 py-3 text-gray-600 font-medium">{f.scanner}</td>
-                  <td className="px-4 py-3 text-gray-900 font-medium max-w-xs truncate">
+                  <td className="px-5 py-3.5 font-medium max-w-xs truncate" style={{ color: 'var(--text-primary)' }}>
                     {f.title}
                   </td>
-                  <td className="px-4 py-3 text-gray-500 font-mono text-xs">
-                    {f.file}
-                    {f.line != null && `:${f.line}`}
+                  <td className="px-5 py-3.5 font-mono text-xs" style={{ color: 'var(--text-muted)' }}>
+                    {f.file}{f.line != null && `:${f.line}`}
                   </td>
-                  <td className="px-4 py-3 text-gray-500 text-xs max-w-[200px] truncate">
+                  <td className="px-5 py-3.5 text-xs max-w-[200px] truncate" style={{ color: 'var(--text-muted)' }}>
                     {f.resource}
                   </td>
                 </tr>
@@ -223,15 +197,17 @@ export function FindingsTable({ findings, onRowClick }: FindingsTableProps) {
       {/* Pagination */}
       {totalPages > 1 && (
         <div className="flex items-center justify-between px-1">
-          <span className="text-xs text-gray-500">
-            Showing {page * PAGE_SIZE + 1}–{Math.min((page + 1) * PAGE_SIZE, filtered.length)} of{' '}
-            {filtered.length}
+          <span className="text-xs" style={{ color: 'var(--text-muted)' }}>
+            Showing {page * PAGE_SIZE + 1}–{Math.min((page + 1) * PAGE_SIZE, filtered.length)} of {filtered.length}
           </span>
           <div className="flex items-center gap-1">
             <button
-              onClick={() => setPage((p) => Math.max(0, p - 1))}
+              onClick={() => setPage(p => Math.max(0, p - 1))}
               disabled={page === 0}
-              className="p-1.5 rounded-lg hover:bg-gray-100 disabled:opacity-30 transition-colors"
+              className="p-1.5 rounded-lg disabled:opacity-30 transition-all"
+              style={{ color: 'var(--text-secondary)' }}
+              onMouseEnter={e => !e.currentTarget.disabled && (e.currentTarget.style.background = 'var(--bg-elevated)')}
+              onMouseLeave={e => (e.currentTarget.style.background = 'transparent')}
             >
               <ChevronLeft className="w-4 h-4" />
             </button>
@@ -239,19 +215,24 @@ export function FindingsTable({ findings, onRowClick }: FindingsTableProps) {
               <button
                 key={i}
                 onClick={() => setPage(i)}
-                className={`w-8 h-8 rounded-lg text-xs font-medium transition-colors ${
-                  i === page
-                    ? 'bg-indigo-500 text-white'
-                    : 'hover:bg-gray-100 text-gray-600'
-                }`}
+                className="w-8 h-8 rounded-lg text-xs font-medium transition-all"
+                style={i === page
+                  ? { background: 'linear-gradient(135deg,#7C3AED,#3B82F6)', color: '#fff' }
+                  : { color: 'var(--text-secondary)' }
+                }
+                onMouseEnter={e => { if (i !== page) e.currentTarget.style.background = 'var(--bg-elevated)'; }}
+                onMouseLeave={e => { if (i !== page) e.currentTarget.style.background = 'transparent'; }}
               >
                 {i + 1}
               </button>
             ))}
             <button
-              onClick={() => setPage((p) => Math.min(totalPages - 1, p + 1))}
+              onClick={() => setPage(p => Math.min(totalPages - 1, p + 1))}
               disabled={page === totalPages - 1}
-              className="p-1.5 rounded-lg hover:bg-gray-100 disabled:opacity-30 transition-colors"
+              className="p-1.5 rounded-lg disabled:opacity-30 transition-all"
+              style={{ color: 'var(--text-secondary)' }}
+              onMouseEnter={e => !e.currentTarget.disabled && (e.currentTarget.style.background = 'var(--bg-elevated)')}
+              onMouseLeave={e => (e.currentTarget.style.background = 'transparent')}
             >
               <ChevronRight className="w-4 h-4" />
             </button>

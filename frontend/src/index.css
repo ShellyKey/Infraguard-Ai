@@ -1,73 +1,192 @@
 @import "tailwindcss";
 
-/* ─── Custom Animations ─────────────────────────────── */
-@keyframes slide-in {
-  from {
-    opacity: 0;
-    transform: translateX(1rem);
-  }
-  to {
-    opacity: 1;
-    transform: translateX(0);
-  }
+/* ─── Design System: Dark Theme ─────────────────────────────── */
+:root {
+  /* Backgrounds */
+  --bg-page:    #0B0D17;
+  --bg-sidebar: #0E1020;
+  --bg-card:    #161825;
+  --bg-card-hover: #1C1F35;
+  --bg-input:   #1E2035;
+  --bg-elevated:#202338;
+
+  /* Borders */
+  --border:        rgba(255,255,255,0.07);
+  --border-hover:  rgba(255,255,255,0.14);
+  --border-accent: rgba(124,58,237,0.4);
+
+  /* Accent Gradient */
+  --accent-from: #7C3AED;
+  --accent-to:   #3B82F6;
+  --accent-mid:  #6366F1;
+
+  /* Severity */
+  --clr-critical: #F87171;
+  --clr-high:     #FB923C;
+  --clr-medium:   #FBBF24;
+  --clr-low:      #60A5FA;
+
+  /* Text */
+  --text-primary:   #F1F5F9;
+  --text-secondary: #94A3B8;
+  --text-muted:     #64748B;
+
+  /* Glow */
+  --glow-accent: 0 0 24px rgba(124,58,237,0.25);
+  --glow-card:   0 0 0 1px rgba(255,255,255,0.05), 0 8px 32px rgba(0,0,0,0.5);
 }
 
-@keyframes fade-in {
-  from { opacity: 0; }
-  to { opacity: 1; }
+:root[data-theme="light"] {
+  --bg-page:       #F4F6FB;
+  --bg-sidebar:    #FFFFFF;
+  --bg-card:       #FFFFFF;
+  --bg-card-hover: #F8FAFC;
+  --bg-input:      #F1F5F9;
+  --bg-elevated:   #F8FAFC;
+  --border:        rgba(15,23,42,0.08);
+  --border-hover:  rgba(15,23,42,0.16);
+  --border-accent: rgba(124,58,237,0.35);
+  --text-primary:   #0F172A;
+  --text-secondary: #475569;
+  --text-muted:     #64748B;
+  --glow-accent: 0 0 24px rgba(124,58,237,0.14);
+  --glow-card:   0 0 0 1px rgba(15,23,42,0.05), 0 8px 24px rgba(15,23,42,0.06);
 }
 
-@keyframes scale-in {
-  from {
-    opacity: 0;
-    transform: scale(0.95);
-  }
-  to {
-    opacity: 1;
-    transform: scale(1);
-  }
-}
+/* ─── Base ───────────────────────────────────────────────────── */
+*, *::before, *::after { box-sizing: border-box; }
 
-.animate-slide-in {
-  animation: slide-in 0.3s ease-out;
-}
+html { color-scheme: dark; }
 
-.animate-fade-in {
-  animation: fade-in 0.3s ease-out;
-}
-
-.animate-scale-in {
-  animation: scale-in 0.2s ease-out;
-}
-
-/* ─── Base Styles ────────────────────────────────────── */
 body {
-  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  background: var(--bg-page);
+  color: var(--text-primary);
+  font-family: 'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  min-height: 100vh;
 }
 
-/* ─── Scrollbar Styling ──────────────────────────────── */
-::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
+/* ─── Scrollbar ──────────────────────────────────────────────── */
+::-webkit-scrollbar { width: 5px; height: 5px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.1); border-radius: 4px; }
+::-webkit-scrollbar-thumb:hover { background: rgba(255,255,255,0.18); }
+
+/* ─── Selection ──────────────────────────────────────────────── */
+::selection { background: rgba(124,58,237,0.35); color: #fff; }
+
+/* ─── Gradient Text Utility ──────────────────────────────────── */
+.gradient-text {
+  background: linear-gradient(135deg, #A78BFA 0%, #60A5FA 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
 }
 
-::-webkit-scrollbar-track {
-  background: transparent;
+/* ─── Glass Card ─────────────────────────────────────────────── */
+.glass {
+  background: rgba(22, 24, 37, 0.7);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
 }
 
-::-webkit-scrollbar-thumb {
-  background: #d1d5db;
-  border-radius: 3px;
+/* ─── Glow Button ────────────────────────────────────────────── */
+.btn-glow {
+  background: linear-gradient(135deg, var(--accent-from), var(--accent-to));
+  box-shadow: 0 0 20px rgba(124,58,237,0.4), 0 4px 15px rgba(0,0,0,0.3);
+  transition: box-shadow 0.2s ease, transform 0.15s ease;
+}
+.btn-glow:hover {
+  box-shadow: 0 0 32px rgba(124,58,237,0.6), 0 6px 20px rgba(0,0,0,0.4);
+  transform: translateY(-1px);
+}
+.btn-glow:active { transform: translateY(0); }
+
+/* ─── Shimmer Skeleton ───────────────────────────────────────── */
+@keyframes shimmer {
+  0%   { background-position: -800px 0; }
+  100% { background-position: 800px 0; }
+}
+.skeleton {
+  background: linear-gradient(90deg,
+    rgba(255,255,255,0.04) 0%,
+    rgba(255,255,255,0.09) 50%,
+    rgba(255,255,255,0.04) 100%
+  );
+  background-size: 800px 100%;
+  animation: shimmer 1.4s infinite linear;
+  border-radius: 8px;
 }
 
-::-webkit-scrollbar-thumb:hover {
-  background: #9ca3af;
+/* ─── Page Fade ──────────────────────────────────────────────── */
+@keyframes page-enter {
+  from { opacity: 0; transform: translateY(12px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+.page-enter { animation: page-enter 0.4s cubic-bezier(0.16,1,0.3,1) both; }
+
+/* ─── Card Entrance ──────────────────────────────────────────── */
+@keyframes card-in {
+  from { opacity: 0; transform: scale(0.96) translateY(8px); }
+  to   { opacity: 1; transform: scale(1) translateY(0); }
+}
+.card-in { animation: card-in 0.35s cubic-bezier(0.16,1,0.3,1) both; }
+
+/* ─── Slide In (toast) ───────────────────────────────────────── */
+@keyframes slide-in {
+  from { opacity: 0; transform: translateX(1.5rem); }
+  to   { opacity: 1; transform: translateX(0); }
+}
+.animate-slide-in { animation: slide-in 0.3s cubic-bezier(0.16,1,0.3,1); }
+
+/* ─── Spin ───────────────────────────────────────────────────── */
+@keyframes spin { to { transform: rotate(360deg); } }
+.animate-spin { animation: spin 1s linear infinite; }
+
+/* ─── Pulse Dot ──────────────────────────────────────────────── */
+@keyframes pulse-dot {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50%       { opacity: 0.5; transform: scale(0.85); }
+}
+.animate-pulse-dot { animation: pulse-dot 1.5s ease-in-out infinite; }
+
+/* ─── Gradient Border ────────────────────────────────────────── */
+.gradient-border {
+  position: relative;
+  border: 1px solid transparent;
+  background-clip: padding-box;
+}
+.gradient-border::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  background: linear-gradient(135deg, rgba(124,58,237,0.5), rgba(59,130,246,0.3));
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: destination-out;
+  mask-composite: exclude;
+  pointer-events: none;
 }
 
-/* ─── Selection ──────────────────────────────────────── */
-::selection {
-  background-color: #818cf820;
-  color: #312e81;
+/* ─── Focus Ring ─────────────────────────────────────────────── */
+:focus-visible {
+  outline: 2px solid rgba(124,58,237,0.7);
+  outline-offset: 2px;
+}
+
+/* ─── Custom Recharts Dark Tooltip ───────────────────────────── */
+.recharts-tooltip-wrapper .recharts-default-tooltip {
+  background: #1E2035 !important;
+  border: 1px solid rgba(255,255,255,0.1) !important;
+  border-radius: 12px !important;
+  color: #F1F5F9 !important;
+}
+
+/* ─── Select dark ────────────────────────────────────────────── */
+select option {
+  background: #1E2035;
+  color: #F1F5F9;
 }

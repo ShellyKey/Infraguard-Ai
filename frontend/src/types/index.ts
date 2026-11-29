@@ -29,6 +29,44 @@ export interface AIAnalysis {
   fixed_code?: string;
 }
 
+export interface RiskAssessment {
+  risk_score: number;
+  risk_level: 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL';
+  likelihood: 'LOW' | 'MEDIUM' | 'HIGH';
+  impact: 'LOW' | 'MEDIUM' | 'HIGH';
+  priority: 'P1' | 'P2' | 'P3' | 'P4';
+  reasoning: string;
+  mitigation_urgency: string;
+}
+
+export interface RemediationPlan {
+  remediation_summary: string;
+  terraform_code: string;
+  implementation_steps: string[];
+  validation_steps: string[];
+  cautions: string[];
+}
+
+export interface ComplianceAudit {
+  audit_status: 'PASS' | 'NEEDS_REVIEW' | 'FAIL';
+  compliance_status: 'COMPLIANT' | 'PARTIALLY_COMPLIANT' | 'NON_COMPLIANT';
+  issues_found: string[];
+  verified_recommendations: string[];
+  unsupported_claims: string[];
+  audit_summary: string;
+  requires_human_review: boolean;
+}
+
+export interface MultiAgentReport {
+  finding?: Record<string, unknown>;
+  security_analysis?: AIAnalysis;
+  risk_assessment: RiskAssessment;
+  remediation: RemediationPlan;
+  compliance_audit: ComplianceAudit;
+  overall_status: 'PASS' | 'NEEDS_REVIEW' | 'FAIL';
+  requires_human_review: boolean;
+}
+
 export interface Finding {
   id: string;
   scanner: string;
@@ -40,6 +78,35 @@ export interface Finding {
   guideline?: string;
   ai: AIAnalysis;
   group_id: string;
+  agentReport?: MultiAgentReport;
+}
+
+export type PipelineStageId =
+  | 'scanner'
+  | 'security-agent'
+  | 'risk-agent'
+  | 'remediation-agent'
+  | 'compliance-agent'
+  // Legacy stage IDs kept for backwards compatibility
+  | 'normalizer'
+  | 'rule-engine'
+  | 'llm-agent'
+  | 'scoring';
+
+export interface PipelineStageTelemetry {
+  id: PipelineStageId;
+  duration_ms: number;
+  items_processed: number;
+  total_items: number;
+  load_pct: number;
+  detail: string;
+}
+
+export interface PipelineTelemetry {
+  source: 'uploaded-files' | 'sample-backend' | 'sample-mock';
+  files_scanned: string[];
+  total_duration_ms: number;
+  stages: PipelineStageTelemetry[];
 }
 
 export interface ScanResult {
@@ -48,12 +115,14 @@ export interface ScanResult {
   summary: SeveritySummary;
   scores: Scores;
   findings: Finding[];
+  pipeline?: PipelineTelemetry;
 }
 
 // ─── Scan Progress ────────────────────────────────────────────
 
 export type ScanPhase =
   | 'idle'
+  | 'uploading'
   | 'scanning'
   | 'normalizing'
   | 'analyzing'
@@ -75,7 +144,10 @@ export interface BackendFinding {
   severity: string;
   status: string;
   file: string;
+  line?: number | null;
   guideline: string;
+  insecure_code?: string;
+  fixed_code?: string;
 
   // Current backend AI response
   ai?: {
@@ -110,9 +182,10 @@ export interface BackendScanResponse {
   message: string;
   total_findings: number;
   findings: BackendFinding[];
-
+  multi_agent_reports?: MultiAgentReport[];
   summary?: SeveritySummary;
   scores?: Scores;
   scan_id?: string;
   created_at?: string;
+  pipeline?: PipelineTelemetry;
 }

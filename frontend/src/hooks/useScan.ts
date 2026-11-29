@@ -5,6 +5,7 @@ import { useState, useCallback } from 'react';
 import type { ScanResult, ScanProgress } from '../types';
 import { scanSampleProject } from '../api/client';
 import { adaptScanResponse } from '../api/adapter';
+import { scanUploadedFilesLocally } from '../api/localScanner';
 import { mockScanResponse } from '../mock/data';
 
 const useMock = import.meta.env.VITE_USE_MOCK === 'true';
@@ -35,31 +36,51 @@ export function useScan() {
 
     try {
       if (useMock) {
-        // Simulate progress phases with mock data
         for (const phase of PHASES) {
           setProgress(phase);
-          await delay(800 + Math.random() * 600);
+          await delay(650 + Math.random() * 400);
         }
-        const adapted = adaptScanResponse(mockScanResponse);
+        const adapted = adaptScanResponse(mockScanResponse, 'sample-mock');
         setResult(adapted);
       } else {
-        // Real backend call with simulated progress
         setProgress(PHASES[0]!);
         const rawPromise = scanSampleProject();
-        
-        // Show progress phases while waiting
+
         setProgress(PHASES[1]!);
         await delay(500);
         setProgress(PHASES[2]!);
-        
+
         const raw = await rawPromise;
         setProgress(PHASES[3]!);
-        
-        const adapted = adaptScanResponse(raw);
+
+        const adapted = adaptScanResponse(raw, 'sample-backend');
         setResult(adapted);
       }
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Unknown error';
+      setProgress({ phase: 'error', message, percent: 0 });
+      setError(message);
+    }
+  }, []);
+
+  const startFileScan = useCallback(async (files: File[]) => {
+    if (files.length === 0) return;
+    setError(null);
+    setResult(null);
+
+    try {
+      setProgress({ phase: 'scanning', message: `Scanning ${files.length} uploaded file(s)…`, percent: 25 });
+      await delay(550);
+      setProgress(PHASES[1]!);
+      const raw = await scanUploadedFilesLocally(files);
+      await delay(550);
+      setProgress(PHASES[2]!);
+      await delay(650);
+      setProgress(PHASES[3]!);
+      const adapted = adaptScanResponse(raw, 'uploaded-files');
+      setResult(adapted);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Failed to scan uploaded files';
       setProgress({ phase: 'error', message, percent: 0 });
       setError(message);
     }
@@ -71,5 +92,5 @@ export function useScan() {
     setError(null);
   }, []);
 
-  return { progress, result, error, startScan, reset };
+  return { progress, result, error, startScan, startFileScan, reset };
 }
