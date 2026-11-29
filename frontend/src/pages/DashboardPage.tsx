@@ -15,6 +15,7 @@ import { ScoreGauge } from '../components/ScoreGauge';
 import { SeverityDonut } from '../components/SeverityDonut';
 import { EmptyState } from '../components/EmptyError';
 import { AgentFlow } from '../components/AgentFlow';
+import { AgentOutputsPanel } from '../components/AgentOutputsPanel';
 import { useScanResult } from '../hooks/useScanResult';
 
 const SCORE_CARDS = [
@@ -203,6 +204,9 @@ export function DashboardPage() {
 
       {/* Multi-Agent Pipeline Flow (real telemetry) */}
       <AgentFlow result={result} />
+
+      {/* Individual Agent Terminal Outputs */}
+      <AgentOutputsPanel findings={findings} />
 
       {/* Bottom Row: Scanner Bar + Risky Files + Detected Issues */}
       <div className="grid grid-cols-12 gap-5">
