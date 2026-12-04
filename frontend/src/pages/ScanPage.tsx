@@ -6,6 +6,7 @@ import {
 } from 'lucide-react';
 import { useScan } from '../hooks/useScan';
 import { useToast } from '../hooks/useToast';
+import { recordScanHistory } from '../utils/scanHistory';
 
 const PHASE_STEPS: { phase: string; label: string; icon: typeof Shield }[] = [
   { phase: 'scanning',    label: 'Running Scanners',    icon: Shield },
@@ -65,6 +66,7 @@ export function ScanPage() {
   useEffect(() => {
     if (result) {
       sessionStorage.setItem('infraguard_scan_result', JSON.stringify(result));
+      recordScanHistory(result);
       addToast('success', `Scan complete! Found ${result.findings.length} findings.`);
       navigate('/dashboard');
     }

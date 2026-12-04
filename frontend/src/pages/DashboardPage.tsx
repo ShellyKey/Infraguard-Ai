@@ -16,6 +16,8 @@ import { SeverityDonut } from '../components/SeverityDonut';
 import { EmptyState } from '../components/EmptyError';
 import { AgentFlow } from '../components/AgentFlow';
 import { AgentOutputsPanel } from '../components/AgentOutputsPanel';
+import { ScanTrendsCard } from '../components/ScanTrendsCard';
+import { AIInsightsCard } from '../components/AIInsightsCard';
 import { useScanResult } from '../hooks/useScanResult';
 
 const SCORE_CARDS = [
@@ -200,6 +202,12 @@ export function DashboardPage() {
             );
           })}
         </div>
+      </div>
+
+      {/* Scan Trends + AI Insights */}
+      <div className="grid grid-cols-12 gap-5">
+        <ScanTrendsCard result={result} className="col-span-12 lg:col-span-7" />
+        <AIInsightsCard result={result} className="col-span-12 lg:col-span-5" />
       </div>
 
       {/* Multi-Agent Pipeline Flow (real telemetry) */}
