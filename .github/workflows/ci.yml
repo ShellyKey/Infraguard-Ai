@@ -1,4 +1,5 @@
-name: InfraGuard CI
+
+name: InfraGuard CI/CD Pipeline
 
 on:
   push:
@@ -8,10 +9,13 @@ on:
   pull_request:
     branches:
       - main
+  workflow_dispatch:
 
 jobs:
+
+  # 1. Backend validation and code quality
   backend:
-    name: Backend checks
+    name: Backend Validation
     runs-on: ubuntu-latest
 
     steps:
@@ -27,13 +31,18 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install -r backend/requirements.txt
+          pip install ruff
 
-      - name: Check Python files
-        run: |
-          python -m compileall backend ai
+      - name: Python syntax validation
+        run: python -m compileall backend ai
 
+      - name: Python code quality
+        run: ruff check backend ai
+
+
+  # 2. Frontend build validation
   frontend:
-    name: Frontend build
+    name: Frontend Build
     runs-on: ubuntu-latest
 
     steps:
@@ -55,29 +64,38 @@ jobs:
         working-directory: frontend
         run: npm run build
 
-  docker:
-    name: Docker build
+
+  # 3. Python and npm dependency security
+  dependency-security:
+    name: Dependency Security Scan
     runs-on: ubuntu-latest
-    needs:
-      - backend
-      - frontend
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Build backend Docker image
-        run: |
-          docker build \
-            -f backend/Dockerfile \
-            -t infraguard-backend:ci .
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
 
-      - name: Build frontend Docker image
-        run: |
-          docker build \
-            -f frontend/Dockerfile \
-            -t infraguard-frontend:ci \
-            ./frontend
+      - name: Install pip-audit
+        run: pip install pip-audit
+
+      - name: Scan Python dependencies
+        run: pip-audit -r backend/requirements.txt
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Scan npm dependencies
+        working-directory: frontend
+        run: npm ci && npm audit --audit-level=high
+
+
+  # 4. Terraform / IaC security scan
   iac-security:
     name: IaC Security Scan
     runs-on: ubuntu-latest
@@ -96,3 +114,79 @@ jobs:
 
       - name: Scan Terraform files
         run: checkov -d sample_iac --framework terraform --soft-fail
+
+
+  # 5. Docker image validation
+  docker:
+    name: Docker Build
+    runs-on: ubuntu-latest
+    needs:
+      - backend
+      - frontend
+      - dependency-security
+      - iac-security
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build backend Docker image
+        run: |
+          docker build \
+            -f backend/Dockerfile \
+            -t infraguard-backend:ci .
+
+      - name: Build frontend Docker image
+        run: |
+          docker build \
+            -f frontend/Dockerfile \
+            -t infraguard-frontend:ci \
+            ./frontend
+
+
+  # 6. End-to-end testing (optional)
+  e2e:
+    name: End-to-End Testing
+    runs-on: ubuntu-latest
+    needs:
+      - backend
+      - frontend
+    if: ${{ vars.E2E_ENABLED == 'true' }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: npm ci
+
+      - name: Run E2E tests
+        working-directory: frontend
+        run: npm run test:e2e
+
+
+  # 7. Deployment health check (optional)
+  deployment-smoke:
+    name: Deployment Health Check
+    runs-on: ubuntu-latest
+    needs:
+      - docker
+    if: ${{ vars.DEPLOYED_BASE_URL != '' }}
+
+    steps:
+      - name: Check deployed application
+        env:
+          BASE_URL: ${{ vars.DEPLOYED_BASE_URL }}
+        run: |
+          curl --fail --show-error --silent \
+            --retry 5 \
+            --retry-delay 10 \
+            "$BASE_URL/"
