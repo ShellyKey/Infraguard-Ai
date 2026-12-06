@@ -96,8 +96,7 @@ export function ScanPage() {
           <span className="gradient-text">Infrastructure</span>
         </h1>
         <p className="text-base max-w-lg mx-auto leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
-          Upload Terraform, Docker, or Kubernetes files for AI-powered security analysis
-          and actionable remediation recommendations.
+          Scan Terraform, Dockerfiles, and Kubernetes manifests for security issues.
         </p>
       </div>
 
@@ -125,7 +124,6 @@ export function ScanPage() {
               ref={fileInputRef}
               type="file"
               multiple
-              accept=".tf,.yaml,.yml,.json,Dockerfile,*"
               className="hidden"
               onChange={e => {
                 addFiles(e.target.files);
@@ -145,7 +143,7 @@ export function ScanPage() {
               Drag &amp; drop your IaC files here, or click to browse
             </p>
             <p className="text-sm" style={{ color: 'var(--text-muted)' }}>
-              Supports Terraform (.tf), Kubernetes (.yaml / .yml), Dockerfiles, and JSON
+              Select Terraform (.tf), Kubernetes (.yaml, .yml), or Dockerfiles. ZIPs are optional.
             </p>
           </div>
 
@@ -322,12 +320,6 @@ export function ScanPage() {
           </div>
           <h3 className="text-lg font-semibold mb-1" style={{ color: 'var(--text-primary)' }}>Scan Failed</h3>
           <p className="text-sm mb-6" style={{ color: 'var(--text-secondary)' }}>{error}</p>
-          <button
-            onClick={handleScanSample}
-            className="btn-glow px-6 py-2.5 text-white text-sm font-bold rounded-xl"
-          >
-            Try Again
-          </button>
         </div>
       )}
     </div>

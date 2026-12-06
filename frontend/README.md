@@ -34,17 +34,17 @@ Copy `.env.example` to `.env` and adjust:
 | Variable | Default | Description |
 |----------|---------|-------------|
 | `VITE_API_URL` | `/api` | Backend API base URL. In dev, Vite proxies `/api` → `http://localhost:8000` |
-| `VITE_USE_MOCK` | `true` | Set to `"true"` to load realistic mock data without a running backend |
+| `VITE_USE_MOCK` | `false` | Set to `"true"` to use the demo sample and scan direct uploads in the browser |
 
 ## Mock Mode
 
-With `VITE_USE_MOCK=true` (default), the app uses realistic mock data:
+With `VITE_USE_MOCK=true`, the sample project uses mock data:
 - Insecure S3 bucket (no public access block)
 - Security group open to 0.0.0.0/0
 - Docker container running as root
 - Privileged Kubernetes container
 
-No backend required — perfect for frontend development.
+In backend mode, select Terraform (`.tf`), Kubernetes (`.yaml`, `.yml`), or Dockerfiles directly. You can also upload a ZIP to preserve project folders. ZIP scans use the backend in either mode.
 
 ## Project Structure
 

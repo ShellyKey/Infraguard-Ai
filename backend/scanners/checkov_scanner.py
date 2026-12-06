@@ -1,39 +1,23 @@
-import shutil
 import subprocess
+import sys
 
 
-def run_checkov(iac_path):
-    """
-    Run Checkov against the supplied IaC directory.
-    Works on both Windows and Linux/Docker environments.
-    """
-
-    checkov_path = shutil.which("checkov")
-
-    if not checkov_path:
-        checkov_path = shutil.which("checkov.cmd")
-
-    if not checkov_path:
-        raise RuntimeError(
-            "Checkov executable not found. "
-            "Make sure Checkov is installed and available in PATH."
-        )
+def run_checkov(iac_path: str, frameworks: list[str] | None = None) -> str:
+    """Run the installed Checkov module against a local IaC directory."""
+    command = [
+        sys.executable, "-X", "utf8", "-m", "checkov.main",
+        "-d", iac_path, "--skip-download", "--output", "json",
+    ]
+    if frameworks:
+        command.extend(["--framework", *frameworks])
 
     result = subprocess.run(
-        [
-            checkov_path,
-            "-d",
-            iac_path,
-            "--output",
-            "json"
-        ],
+        command,
         capture_output=True,
-        text=True
+        encoding="utf-8",
+        timeout=300,
     )
-
     if result.returncode not in (0, 1):
-        raise RuntimeError(
-            f"Checkov failed:\n{result.stderr}"
-        )
+        raise RuntimeError(f"Checkov failed:\n{result.stderr}")
 
     return result.stdout

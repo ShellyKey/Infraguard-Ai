@@ -99,6 +99,7 @@ export function DashboardPage() {
             <span>{filesScanned.length} file(s): {filesScanned.join(', ')}</span>
             <span>·</span>
             <span>{new Date(result.created_at).toLocaleTimeString()}</span>
+            {result.ai_status === 'skipped' && <span>· AI analysis skipped</span>}
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -210,11 +211,12 @@ export function DashboardPage() {
         <AIInsightsCard result={result} className="col-span-12 lg:col-span-5" />
       </div>
 
-      {/* Multi-Agent Pipeline Flow (real telemetry) */}
-      <AgentFlow result={result} />
-
-      {/* Individual Agent Terminal Outputs */}
-      <AgentOutputsPanel findings={findings} />
+      {result.ai_status !== 'skipped' && (
+        <>
+          <AgentFlow result={result} />
+          <AgentOutputsPanel findings={findings} />
+        </>
+      )}
 
       {/* Bottom Row: Scanner Bar + Risky Files + Detected Issues */}
       <div className="grid grid-cols-12 gap-5">

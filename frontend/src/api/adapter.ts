@@ -169,7 +169,7 @@ function inferScanner(checkId: string): string {
 }
 
 function buildAI(bf: BackendFinding): AIAnalysis {
-  const snippet = CODE_SNIPPETS[bf.check_id];
+  const snippet = bf.scanner ? undefined : CODE_SNIPPETS[bf.check_id];
   const ai = bf.ai ?? bf.ai_analysis;
 
   return {
@@ -311,9 +311,9 @@ function computeEstimatedScores(summary: SeveritySummary): Scores {
 
 function derivePipelineTelemetry(
   findings: Finding[],
-  source: 'sample-backend' | 'sample-mock',
+  source: PipelineTelemetry['source'],
+  files = Array.from(new Set(findings.map(f => f.file.split('/').pop() || f.file))),
 ): PipelineTelemetry {
-  const files = Array.from(new Set(findings.map(f => f.file.split('/').pop() || f.file)));
   const total = findings.length;
   const humanReviewCount = findings.filter(f => f.agentReport?.requires_human_review).length;
 
@@ -386,11 +386,11 @@ export function adaptScanResponse(
   const findings: Finding[] = raw.findings.map((bf, idx) => {
     const severity = mapSeverity(bf.severity);
     const ai = buildAI(bf);
-    const report = reports[idx] ?? synthesizeAgentReport(severity, bf.resource, ai);
+    const report = reports[idx] ?? (raw.ai_status === 'skipped' ? undefined : synthesizeAgentReport(severity, bf.resource, ai));
 
     return {
       id: `${bf.check_id}-${idx}`,
-      scanner: inferScanner(bf.check_id),
+      scanner: bf.scanner ?? inferScanner(bf.check_id),
       severity,
       title: bf.title,
       file: bf.file,
@@ -405,7 +405,7 @@ export function adaptScanResponse(
 
   const summary = raw.summary ?? buildSummary(findings);
   const scores = raw.scores ?? computeEstimatedScores(summary);
-  const pipeline = raw.pipeline ?? derivePipelineTelemetry(findings, source === 'uploaded-files' ? 'sample-mock' : source);
+  const pipeline = raw.pipeline ?? derivePipelineTelemetry(findings, source, raw.files_scanned);
 
   return {
     scan_id: raw.scan_id ?? `scan-${Date.now()}`,
@@ -413,6 +413,7 @@ export function adaptScanResponse(
     summary,
     scores,
     findings,
+    ai_status: raw.ai_status,
     pipeline,
   };
 }

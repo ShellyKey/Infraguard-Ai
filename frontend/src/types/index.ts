@@ -115,6 +115,7 @@ export interface ScanResult {
   summary: SeveritySummary;
   scores: Scores;
   findings: Finding[];
+  ai_status?: 'completed' | 'skipped';
   pipeline?: PipelineTelemetry;
 }
 
@@ -139,6 +140,7 @@ export interface ScanProgress {
 
 export interface BackendFinding {
   check_id: string;
+  scanner?: string;
   title: string;
   resource: string;
   severity: string;
@@ -183,6 +185,8 @@ export interface BackendScanResponse {
   total_findings: number;
   findings: BackendFinding[];
   multi_agent_reports?: MultiAgentReport[];
+  ai_status?: ScanResult['ai_status'];
+  files_scanned?: string[];
   summary?: SeveritySummary;
   scores?: Scores;
   scan_id?: string;

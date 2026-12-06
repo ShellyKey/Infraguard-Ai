@@ -3,7 +3,7 @@
 
 import { useState, useCallback } from 'react';
 import type { ScanResult, ScanProgress } from '../types';
-import { scanSampleProject } from '../api/client';
+import { scanSampleProject, scanUploadedFiles } from '../api/client';
 import { adaptScanResponse } from '../api/adapter';
 import { scanUploadedFilesLocally } from '../api/localScanner';
 import { mockScanResponse } from '../mock/data';
@@ -44,13 +44,7 @@ export function useScan() {
         setResult(adapted);
       } else {
         setProgress(PHASES[0]!);
-        const rawPromise = scanSampleProject();
-
-        setProgress(PHASES[1]!);
-        await delay(500);
-        setProgress(PHASES[2]!);
-
-        const raw = await rawPromise;
+        const raw = await scanSampleProject();
         setProgress(PHASES[3]!);
 
         const adapted = adaptScanResponse(raw, 'sample-backend');
@@ -70,12 +64,10 @@ export function useScan() {
 
     try {
       setProgress({ phase: 'scanning', message: `Scanning ${files.length} uploaded file(s)…`, percent: 25 });
-      await delay(550);
-      setProgress(PHASES[1]!);
-      const raw = await scanUploadedFilesLocally(files);
-      await delay(550);
-      setProgress(PHASES[2]!);
-      await delay(650);
+      const hasZip = files.some(file => file.name.toLowerCase().endsWith('.zip'));
+      const raw = useMock && !hasZip
+        ? await scanUploadedFilesLocally(files)
+        : await scanUploadedFiles(files);
       setProgress(PHASES[3]!);
       const adapted = adaptScanResponse(raw, 'uploaded-files');
       setResult(adapted);

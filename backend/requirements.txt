@@ -3,3 +3,4 @@ uvicorn[standard]
 checkov
 groq
 python-multipart
+PyYAML

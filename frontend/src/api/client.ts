@@ -16,14 +16,12 @@ class ApiError extends Error {
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const url = `${API_BASE}${path}`;
-  const res = await fetch(url, {
-    headers: { 'Content-Type': 'application/json' },
-    ...init,
-  });
+  const res = await fetch(url, init);
 
   if (!res.ok) {
-    const body = await res.text().catch(() => 'Unknown error');
-    throw new ApiError(res.status, `${res.status} ${res.statusText}: ${body}`);
+    const body = await res.json().catch(() => null);
+    const detail = typeof body?.detail === 'string' ? body.detail : res.statusText;
+    throw new ApiError(res.status, detail || 'Scan request failed');
   }
 
   return res.json() as Promise<T>;
@@ -32,6 +30,15 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 /** Trigger a scan of the sample IaC project (GET /scan) */
 export async function scanSampleProject(): Promise<BackendScanResponse> {
   return request<BackendScanResponse>('/scan');
+}
+
+/** Scan one or more files, including optional ZIP projects. */
+export async function scanUploadedFiles(files: File[]): Promise<BackendScanResponse> {
+  const body = new FormData();
+  for (const file of files) {
+    body.append('file', file);
+  }
+  return request<BackendScanResponse>('/scan', { method: 'POST', body });
 }
 
 /** Health check (GET /) */

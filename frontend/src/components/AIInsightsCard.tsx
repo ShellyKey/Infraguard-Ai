@@ -92,7 +92,7 @@ export function AIInsightsCard({ result, className = '' }: AIInsightsCardProps) 
               <Sparkles className="w-3.5 h-3.5" style={{ color: '#A78BFA' }} />
             </div>
             <h2 className="text-sm font-semibold" style={{ color: 'var(--text-primary)' }}>
-              AI Insights
+              {result.ai_status === 'skipped' ? 'Scan Insights' : 'AI Insights'}
             </h2>
           </div>
           <button

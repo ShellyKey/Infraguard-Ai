@@ -137,7 +137,9 @@ def analyze_finding(finding):
             "Configure S3 event notifications for the required events.",
     }
 
-    severity = severity_map.get(check_id, "UNKNOWN")
+    severity = finding.get("severity")
+    if not severity or severity == "UNKNOWN":
+        severity = severity_map.get(check_id, "UNKNOWN")
 
     explanation = explanation_map.get(
         check_id,
