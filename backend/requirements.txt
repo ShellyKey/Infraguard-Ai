@@ -2,3 +2,4 @@ fastapi
 uvicorn[standard]
 checkov
 groq
+python-multipart
