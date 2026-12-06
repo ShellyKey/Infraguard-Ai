@@ -78,3 +78,21 @@ jobs:
             -f frontend/Dockerfile \
             -t infraguard-frontend:ci \
             ./frontend
+  iac-security:
+    name: IaC Security Scan
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install Checkov
+        run: pip install checkov
+
+      - name: Scan Terraform files
+        run: checkov -d sample_iac --framework terraform --soft-fail
