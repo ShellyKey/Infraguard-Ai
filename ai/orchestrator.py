@@ -2,10 +2,10 @@
 import json
 import time
 
-from ai.agents.security_agent import analyze_finding
-from ai.agents.risk_agent import assess_risk
-from ai.agents.remediation_agent import generate_remediation
 from ai.agents.compliance_agent import run_compliance_audit
+from ai.agents.remediation_agent import generate_remediation
+from ai.agents.risk_agent import assess_risk
+from ai.agents.security_agent import analyze_finding
 
 
 def print_agent_output(agent_name, output):

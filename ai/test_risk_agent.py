@@ -1,7 +1,6 @@
 
 from ai.agents.risk_agent import assess_risk
 
-
 # Sample finding for independent testing
 finding = {
     "scanner": "Checkov",

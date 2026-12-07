@@ -1,13 +1,10 @@
 
-import os
 import json
-import re
-from tracemalloc import start
-from unittest import result
+import os
 import time
-from groq import RateLimitError
 
-from groq import Groq
+from groq import Groq, RateLimitError
+
 from ai.models.remediation_schema import RemediationAnalysis
 
 

@@ -1,13 +1,11 @@
-import sys
 import json
+import sys
 
 sys.path.insert(0, r"..\backend")
 
+from ai_adapter import analyze_normalized_finding
 from scanners.checkov_scanner import run_checkov
 from scanners.normalizer import normalize_checkov_results
-
-from ai_adapter import analyze_normalized_finding
-
 
 print("\n========================================")
 print("       INFRAGUARD FULL AI TEST")

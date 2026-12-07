@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 import io
 import json
 import logging
@@ -13,6 +14,17 @@ from pathlib import Path, PurePosixPath, PureWindowsPath
 import yaml
 from fastapi import FastAPI, File, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
+=======
+
+import json
+import sys
+import tempfile
+import traceback
+import zipfile
+from pathlib import Path, PurePosixPath
+
+from fastapi import FastAPI, File, HTTPException, UploadFile
+>>>>>>> 31dc371 (Add Docker configuration for frontend and backend)
 
 # Project root
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
@@ -23,9 +35,9 @@ sys.path.insert(0, str(BACKEND_DIR))
 
 from scanners.checkov_scanner import run_checkov
 from scanners.normalizer import normalize_checkov_results
+
 from ai.analyzer import analyze_findings
 from ai.orchestrator import run_multi_agent_pipeline_for_findings
-
 
 app = FastAPI(
     title="InfraGuard AI API",
@@ -253,5 +265,19 @@ def scan_uploaded_project(file: list[UploadFile] = File(...)):
     except HTTPException:
         raise
     except Exception as error:
+<<<<<<< HEAD
         logger.exception("Upload scan failed")
         raise HTTPException(status_code=500, detail="Checkov could not complete the upload scan.") from error
+=======
+        print("\n========== FULL ERROR TRACEBACK ==========")
+        traceback.print_exc()
+
+        raise HTTPException(
+            status_code=500,
+            detail=f"Scan failed: {error!s}"
+        )
+
+    finally:
+        await file.close()
+
+>>>>>>> 31dc371 (Add Docker configuration for frontend and backend)

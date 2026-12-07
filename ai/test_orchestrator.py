@@ -3,7 +3,6 @@ import json
 
 from ai.orchestrator import run_multi_agent_pipeline
 
-
 finding = {
     "scanner": "Checkov",
     "rule_id": "CKV_AWS_53",

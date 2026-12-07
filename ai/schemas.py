@@ -1,4 +1,4 @@
-from typing import Optional
+
 from pydantic import BaseModel
 
 
@@ -7,8 +7,8 @@ class SecurityFinding(BaseModel):
     rule_id: str
     severity: str
     title: str
-    file: Optional[str] = None
-    line: Optional[int] = None
+    file: str | None = None
+    line: int | None = None
 
 
 class AIAnalysis(BaseModel):

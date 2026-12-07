@@ -1,7 +1,7 @@
 
-from ai.agents.security_agent import analyze_finding
-from ai.agents.risk_agent import assess_risk
 from ai.agents.remediation_agent import generate_remediation
+from ai.agents.risk_agent import assess_risk
+from ai.agents.security_agent import analyze_finding
 
 finding = {
     "scanner": "Checkov",
