@@ -1,4 +1,3 @@
-<<<<<<< HEAD
 import io
 import json
 import logging
@@ -14,17 +13,6 @@ from pathlib import Path, PurePosixPath, PureWindowsPath
 import yaml
 from fastapi import FastAPI, File, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
-=======
-
-import json
-import sys
-import tempfile
-import traceback
-import zipfile
-from pathlib import Path, PurePosixPath
-
-from fastapi import FastAPI, File, HTTPException, UploadFile
->>>>>>> 31dc371 (Add Docker configuration for frontend and backend)
 
 # Project root
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
@@ -95,7 +83,7 @@ def process_scan(iac_path: Path, scan_files: dict[str, str], source: str):
     filenames = sorted(scan_files)
     run_ai = bool(
         analyzed_findings
-        and frameworks == ["terraform"]
+        
         and os.getenv("GROQ_API_KEY", "").strip()
     )
     reports = run_multi_agent_pipeline_for_findings(analyzed_findings)["reports"] if run_ai else []
@@ -265,19 +253,5 @@ def scan_uploaded_project(file: list[UploadFile] = File(...)):
     except HTTPException:
         raise
     except Exception as error:
-<<<<<<< HEAD
         logger.exception("Upload scan failed")
         raise HTTPException(status_code=500, detail="Checkov could not complete the upload scan.") from error
-=======
-        print("\n========== FULL ERROR TRACEBACK ==========")
-        traceback.print_exc()
-
-        raise HTTPException(
-            status_code=500,
-            detail=f"Scan failed: {error!s}"
-        )
-
-    finally:
-        await file.close()
-
->>>>>>> 31dc371 (Add Docker configuration for frontend and backend)

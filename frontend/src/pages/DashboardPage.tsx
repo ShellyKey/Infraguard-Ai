@@ -218,7 +218,16 @@ export function DashboardPage() {
         </>
       )}
 
-      {/* Bottom Row: Scanner Bar + Risky Files + Detected Issues */}
+            {result.ai_status === 'skipped' && (
+        <section className="rounded-xl border border-slate-700 p-6" aria-label="Individual Agent Outputs">
+          <h2 className="text-sm font-semibold">Individual Agent Outputs</h2>
+          <p className="mt-2 text-sm" style={{ color: 'var(--text-muted)' }}>
+            AI analysis was skipped. Configure GROQ_API_KEY on the backend and scan a file with findings to run the four agents.
+          </p>
+        </section>
+      )}
+
+{/* Bottom Row: Scanner Bar + Risky Files + Detected Issues */}
       <div className="grid grid-cols-12 gap-5">
         {/* Findings by Scanner */}
         <Card className="col-span-12 lg:col-span-5 p-6">
