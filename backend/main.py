@@ -12,6 +12,7 @@ from pathlib import Path, PurePosixPath, PureWindowsPath
 
 import yaml
 from fastapi import FastAPI, File, HTTPException, UploadFile
+from fastapi.middleware.cors import CORSMiddleware
 
 # Project root
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
@@ -32,6 +33,18 @@ app = FastAPI(
     version="1.0.0",
 )
 logger = logging.getLogger(__name__)
+
+frontend_origins = [
+    origin.strip().rstrip("/")
+    for origin in os.getenv("FRONTEND_URL", "http://localhost:5173").split(",")
+    if origin.strip()
+]
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=frontend_origins,
+    allow_methods=["GET", "POST", "OPTIONS"],
+    allow_headers=["*"],
+)
 
 MAX_UPLOAD_SIZE = 20 * 1024 * 1024
 MAX_EXTRACTED_SIZE = 100 * 1024 * 1024

@@ -1,0 +1,13 @@
+.git
+.venv
+venv
+env
+node_modules
+**/node_modules
+**/__pycache__
+**/*.pyc
+frontend/dist
+.env
+.env.*
+!.env.example
+*.log

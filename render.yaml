@@ -1,0 +1,10 @@
+services:
+  - type: web
+    name: infraguard-api
+    runtime: docker
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: .
+    healthCheckPath: /health
+    envVars:
+      - key: FRONTEND_URL
+        sync: false
